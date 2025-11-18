@@ -44,7 +44,7 @@ class JibInJvmWorker extends JibWorker {
       jvmFlags: Seq[String],
       cc: ContainerConfig,
       baseImageLayersCachePath: CachePath,
-      applicationLayersCachePath: CachePath,
+      applicationLayersCachePath: CachePath
   ): Unit = {
     val targetImage = image match {
       case Image.DockerDaemonImage(v) => ImageReference.parse(v)
@@ -203,11 +203,12 @@ class JibInJvmWorker extends JibWorker {
     new buildplan.Platform(platform.architecture, platform.os)
 
   // Based on https://github.com/quarkusio/quarkus/pull/35308
-  /** Wraps the containerize invocation in a synchronized block to avoid OverlappingFileLockException when running parallel jib
-    * builds (e.g. mill --jobs 2 ...).
-    * Each build thread uses its own augmentation CL (which is why the OverlappingFileLockException prevention in jib doesn't
-    * work here), so the lock object
-    * has to be loaded via the parent classloader so that all build threads lock the same object.
+  /** Wraps the containerize invocation in a synchronized block to avoid
+    * OverlappingFileLockException when running parallel jib builds (e.g. mill
+    * --jobs 2 ...). Each build thread uses its own augmentation CL (which is
+    * why the OverlappingFileLockException prevention in jib doesn't work here),
+    * so the lock object has to be loaded via the parent classloader so that all
+    * build threads lock the same object.
     */
   private def containerizeWithLock(
       logger: Logger,
@@ -226,12 +227,20 @@ class JibInJvmWorker extends JibWorker {
           getClass()
         }
       }
-    logger.debug(s"containerize: Trying to acquire lock [lock=${lock}, classloader=${lock.getClassLoader()}]")
+    logger.debug(
+      s"containerize: Trying to acquire lock [lock=${lock}, classloader=${lock.getClassLoader()}]"
+    )
     lock.synchronized {
-      logger.debug(s"containerize: The lock was acquired, begin build [lock=${lock}, classloader=${lock.getClassLoader()}]")
+      logger.debug(
+        s"containerize: The lock was acquired, begin build [lock=${lock}, classloader=${lock.getClassLoader()}]"
+      )
       builder.containerize(containerizer)
-      logger.debug(s"containerize: done [lock=${lock}, classloader=${lock.getClassLoader()}]")
+      logger.debug(
+        s"containerize: done [lock=${lock}, classloader=${lock.getClassLoader()}]"
+      )
     }
-    logger.debug(s"containerize: The lock was released [lock=${lock}, classloader=${lock.getClassLoader()}]")
+    logger.debug(
+      s"containerize: The lock was released [lock=${lock}, classloader=${lock.getClassLoader()}]"
+    )
   }
 }

@@ -84,6 +84,6 @@ trait JibWorker {
       jvmFlags: Seq[String],
       containerConfig: ContainerConfig,
       baseImageLayersCachePath: CachePath,
-      applicationLayersCachePath: CachePath,
+      applicationLayersCachePath: CachePath
   ): Unit
 }
