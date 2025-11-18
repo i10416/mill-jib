@@ -1,0 +1,87 @@
+import mill.*, scalalib.*, publish.*
+
+
+// Support for Maven Central and JitPack
+def envGroup = Task.Input {
+  val g = Task.env.get("GROUP").map(g => s"${g}.mill-jib").getOrElse( "dev.i10416")
+  Task.log.info(s"Group: $g")
+  g
+}
+
+// Support for Maven Central and JitPack
+def envVersion = Task.Input {
+  val v = Task.env.getOrElse("VERSION", "0.5.0")
+  Task.log.info(s"Version: $v")
+  v
+}
+
+trait MyPublishModule extends SonatypeCentralPublishModule {
+  override def publishVersion = envVersion()
+  override def pomSettings = PomSettings(
+    description = "Dockerize java applications on mill builds",
+    organization = envGroup(),
+    url = "https://github.com/i10416/mill-jib",
+    licenses = Seq(License.MIT),
+    versionControl = VersionControl.github("i10416", "mill-jib"),
+    developers =
+      Seq(Developer("i10416", "Yoichiro ITO", "https://github.com/i10416"))
+  )
+}
+
+trait MyModule extends MyPublishModule with ScalaModule {
+  def scalaVersion = "2.13.16"
+}
+
+def millVersion = "0.12.4"
+
+object api extends MyModule {
+  override def artifactName = "mill-jib-api"
+  override def compileMvnDeps = Seq(
+    mvn"com.lihaoyi::mill-scalalib:${millVersion}"
+  )
+}
+
+object worker extends MyModule {
+  override def artifactName = "mill-jib-worker"
+  override def moduleDeps = Seq(api)
+  override def compileMvnDeps = Seq(
+    mvn"com.lihaoyi::mill-scalalib:${millVersion}",
+    mvn"com.google.cloud.tools:jib-core:0.24.0"
+  )
+}
+
+object jib extends MyModule {
+  override def artifactName = "mill-jib"
+  override def moduleDeps = Seq(api)
+
+  override def compileMvnDeps = Seq(
+    mvn"com.lihaoyi::mill-scalalib:${millVersion}"
+  )
+
+  override def generatedSources: T[Seq[PathRef]] = Task {
+    super.generatedSources() ++ {
+      val dest = Task.ctx().dest
+      val millJibWorkerImplIvyDep =
+        s"${worker.pomSettings().organization}:${worker.artifactId()}:${worker.publishVersion()}"
+      val body =
+        s"""package io.github.atty303.mill.jib
+           |
+           |/**
+           | * Build-time generated versions file.
+           | */
+           |object Versions {
+           |  /** The mill-aspectj version. */
+           |  val millAspectjVersion = "${publishVersion()}"
+           |  /** The mill API version used to build mill-jib. */
+           |  val buildTimeMillVersion = "${millVersion}"
+           |  /** The ivy dependency holding the mill jib worker impl. */
+           |  val millJibWorkerImplIvyDep = "${millJibWorkerImplIvyDep}"
+           |}
+           |""".stripMargin
+
+      os.write(dest / "Versions.scala", body)
+
+      Seq(PathRef(dest))
+    }
+  }
+}
